@@ -1,5 +1,6 @@
 import rdcp_utils
 import rdcp_script_utils
+
 import json
 
 study_id = '6ab97a197ab7660014bc1480'
@@ -32,11 +33,10 @@ followup_questionnaires = [
 
 questionnaire_dict = {}
 
-response = rdcp_utils.api_call( rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(), "GET", "/questionnaire", { "order": "desc", "studies": study_id, "showAllPreviousVersions": True } )
+response = rdcp_script_utils.call_or_exit_on_api_error(rdcp_utils.api_call, rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(), "GET", "/questionnaire", { "order": "desc", "studies": study_id, "showAllPreviousVersions": True } )
 
-if not response or not response['items']:
-    print("ERROR: GET questionnaire call failed")
-    exit()
+if not isinstance(response, dict) or not isinstance(response.get('items'), list) or not response['items']:
+    raise ValueError("ERROR: Invalid or empty questionnaire response")
 
 for item in response['items']:
     questionnaire_dict[item['title']['nl_NL']] = item['_id']
@@ -219,4 +219,6 @@ for participant_id in participant_ids:
 
     schedules.append(make_wearable_workflow(participant_id))
 
-    response = rdcp_utils.api_call( rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(), "PATCH", f"/user/{participant_id}", None, { "schedules": schedules } )
+    response = rdcp_script_utils.call_or_exit_on_api_error(rdcp_utils.api_call, rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(), "PATCH", f"/user/{participant_id}", None, { "schedules": schedules } )
+
+    print(f"Updated workflows for participant '{participant_id}'")

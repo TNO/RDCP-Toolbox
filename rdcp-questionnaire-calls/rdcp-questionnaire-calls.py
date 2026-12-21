@@ -1,10 +1,10 @@
 # RDCP Toolbox - Questionnaire calls
 # Script to get, post, update or delete questionnaires.
-
 import rdcp_utils
 import rdcp_script_utils
-import os
+
 import json
+import os
 
 language = "nl_NL"
 endpoint = "/questionnaire"
@@ -23,9 +23,9 @@ request_data = {}
 json_files = []
 selected_files = []
 
-option_input = input("Do you want to:\n(1) Get questionnaires for study\n(2) Post a new questionnaire to study\n(3) Update an existing questionnaire\n(4) Delete an existing questionnaire\n(5) Exit\n\nYour input: ").strip().lower()
+option_input = input("Do you want to:\n(1) Get questionnaires for study\n(2) Post all questionnaires in input to study\n(3) Update all questionnaires in input to study\n(4) Update an existing questionnaire\n(5) Delete an existing questionnaire\n(5) Exit\n\nYour input: ").strip().lower()
 
-if option_input == "2" or option_input == "3":
+if option_input == "2" or option_input == "3" or option_input == "4":
 
     json_files = [f for f in os.listdir('input') if f.endswith('.json')]
 
@@ -33,11 +33,11 @@ if option_input == "2" or option_input == "3":
         print("ERROR: No json files found")
         exit()
 
-if option_input == "4":
+if option_input == "5":
     questionnaire_id = input("Enter questionnaire ID: ").strip().lower()
     endpoint += f"/{questionnaire_id}"
     method = "DELETE"
-elif option_input == "3":
+elif option_input == "4":
 
     study_id = rdcp_script_utils.id_input('study')
     version_group_id = input("Enter version group ID: ").strip().lower()
@@ -58,12 +58,21 @@ elif option_input == "3":
     request_data['versionGroupId'] = version_group_id
     endpoint += "/fhir"
     method = "PUT"
+    request_data['language'] = language
+elif option_input == "3":
+    study_id = rdcp_script_utils.id_input('study')
+    request_data['projectId'] = study_id
+    endpoint += "/fhir"
+    method = "PUT"
+    request_data['language'] = language
+    selected_files = json_files
 elif option_input == "2":
     study_id = rdcp_script_utils.id_input('study')
     request_data['projectId'] = study_id
     endpoint += "/fhir"
     method = "POST"
     selected_files = json_files
+    request_data['language'] = language
 elif option_input == "1":
     study_id = rdcp_script_utils.id_input('study')
 
@@ -79,10 +88,16 @@ else:
         print("ERROR: Wrong input")
     exit()
 
-if option_input == "2" or option_input == "3":
-    request_data['language'] = language
+if option_input == "2" or option_input == "3" or option_input == "4":
 
-if option_input == "2" or option_input == "3":
+    if option_input == "3":
+
+        questionnaires = rdcp_script_utils.call_or_exit_on_api_error(rdcp_utils.api_call, rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(), "GET", "/questionnaire", { "order": "desc", "studies": study_id, "showAllPreviousVersions": False } )
+
+        # Give list of all questionnaire names in the study to the user
+        # print("Available questionnaires in the study:")
+        # for q in questionnaires['items']:
+        #     print(f"- {q.get('name')} (ID: {q.get('_id')}, Version Group ID: {q.get('versionGroupId')})")
 
     for filename in selected_files:
 
@@ -91,16 +106,40 @@ if option_input == "2" or option_input == "3":
 
         with open(file_path, 'r') as json_content:
 
-            request_data['fhir'] = json.load(json_content)
-            response = rdcp_utils.api_call( rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(),method, endpoint, request_params, request_data )
-            print(response)
+            questionnaire_json = json.load(json_content)
+
+            if option_input == "3":
+
+                if not isinstance(questionnaires, dict) or not isinstance(questionnaires.get('items'), list):
+                    raise ValueError("ERROR: Invalid questionnaire response")
+
+                # Find the questionnaire with the same name and get its version group ID
+                matching_questionnaire = next((q for q in questionnaires['items'] if q.get('name') == questionnaire_json.get('name')), None)
+
+                if matching_questionnaire is None:
+                    raise ValueError("ERROR: No matching questionnaire found")
+
+                version_group_id = matching_questionnaire.get('versionGroupId')
+
+                if version_group_id is None:
+                    raise ValueError("ERROR: No version group ID found for the matching questionnaire")
+
+                request_data['versionGroupId'] = version_group_id
+
+            request_data['fhir'] = questionnaire_json
+
+            response = rdcp_script_utils.call_or_exit_on_api_error(rdcp_utils.api_call, rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(),method, endpoint, request_params, request_data )
+            print(f"Questionnaire '{questionnaire_json['name']}' created/updated.")
 else:
 
     if option_input == "1":
 
-        with open(f"./output/{study_id}-questionnaires-output.tsv", 'w') as json_file:
+        questionnaires = rdcp_script_utils.call_or_exit_on_api_error(rdcp_utils.api_call, rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(),method, endpoint, request_params )
 
-            questionnaires = rdcp_utils.api_call( rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(),method, endpoint, request_params )
+        if not isinstance(questionnaires, dict) or not isinstance(questionnaires.get('items'), list):
+            raise ValueError("ERROR: Invalid questionnaire response")
+
+        with open(f"./output/{study_id}-questionnaires-output.tsv", 'w') as json_file:
 
             # questionnaires = []
             #
@@ -119,4 +158,5 @@ else:
             json_file.write(json.dumps(questionnaires, indent=4))
 
     else:
-        print(json.dumps(rdcp_utils.api_call( rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(), method, endpoint, request_params ), indent=4))
+        response = rdcp_script_utils.call_or_exit_on_api_error(rdcp_utils.api_call, rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(), method, endpoint, request_params )
+        print(json.dumps(response, indent=4))

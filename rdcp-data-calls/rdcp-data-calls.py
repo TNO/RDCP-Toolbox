@@ -35,15 +35,14 @@ else:
         print("ERROR: Wrong input")
     exit()
 
-participant_dict = rdcp_utils.get_all_participants_as_dict( rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(), study_id )
+participant_dict = rdcp_script_utils.call_or_exit_on_api_error(rdcp_utils.get_all_participants_as_dict, rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(), study_id )
 
 questionnaire_title_dict = {}
 questionnaire_questions_dict = {}
-response = rdcp_utils.api_call( rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(), "GET", "/questionnaire", { "order": "desc", "studies": study_id, "showAllPreviousVersions": True } )
+response = rdcp_script_utils.call_or_exit_on_api_error(rdcp_utils.api_call, rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(), "GET", "/questionnaire", { "order": "desc", "studies": study_id, "showAllPreviousVersions": True } )
 
-if not response or 'items' not in response:
-    print("ERROR: GET questionnaire call failed")
-    exit()
+if not isinstance(response, dict) or not isinstance(response.get('items'), list):
+    raise ValueError("ERROR: Invalid questionnaire response")
 
 for item in response['items']:
 
@@ -61,6 +60,11 @@ if option_input == "1":
 
     timestamp = datetime.now().strftime("%Y%m%d%H%M")
 
+    response = rdcp_script_utils.call_or_exit_on_api_error(rdcp_utils.api_call, rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(), "GET", f"/study/{study_id}/experiments", { "order": "desc", "sortBy": "createdAt", "studyId": study_id, "type": "questionnaire", "limit": 999999999999999999 } )
+
+    if not isinstance(response, dict) or not isinstance(response.get('items'), list):
+        raise ValueError("ERROR: Invalid study experiments response")
+
     with open(f"./output/{timestamp}-{rdcp_script_utils.get_study_name_by_study_id(study_id)}-questionnaires.tsv", 'w') as output_file:
 
         header_list = [
@@ -74,13 +78,7 @@ if option_input == "1":
 
         output_file.write("\t".join(header_list) + "\n")
 
-        response = rdcp_utils.api_call( rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(), "GET", f"/study/{study_id}/experiments", { "order": "desc", "sortBy": "createdAt", "studyId": study_id, "type": "questionnaire", "limit": 999999999999999999 } )
-
-        if not response or not isinstance(response, dict) or not isinstance(response['items'], list):
-            print("ERROR: GET study experiments call failed")
-            exit()
-
-        for item in response.get('items', []):
+        for item in response['items']:
 
             if 'questionnaireId' not in item['result']:
                 print("Experiment other than questionnaire found, skipping for export...")
@@ -156,9 +154,12 @@ elif option_input == "2":
 
     monitoring_dict = {}
 
-    response = rdcp_utils.api_call( rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(),"GET", f"/study/{study_id}/experiments", { "order": "desc", "sortBy": "createdAt", "studyId": study_id, "type": "questionnaire", "limit": 999999999999999999 } )
+    response = rdcp_script_utils.call_or_exit_on_api_error(rdcp_utils.api_call, rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(),"GET", f"/study/{study_id}/experiments", { "order": "desc", "sortBy": "createdAt", "studyId": study_id, "type": "questionnaire", "limit": 999999999999999999 } )
 
-    for item in response.get('items', []):
+    if not isinstance(response, dict) or not isinstance(response.get('items'), list):
+        raise ValueError("ERROR: Invalid study experiments response")
+
+    for item in response['items']:
 
         participant_id = participant_dict[item['userId']]['patientId']
         timestamp = rdcp_utils.adjust_experiment_timestamp(item['createdAt'], item, False)

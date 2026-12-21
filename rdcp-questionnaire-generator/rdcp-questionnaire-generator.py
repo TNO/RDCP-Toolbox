@@ -2,7 +2,6 @@
 # Script to read questionnaire definitions from TSV files in the 'input' folder
 # and generate corresponding FHIR Questionnaire JSON files in the 'output' folder
 # that can be used as input for the questionnaire API calls.
-
 import uuid
 import json
 import re

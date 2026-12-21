@@ -1,6 +1,5 @@
 # RDCP Toolbox - Participant wearable cumulative plots
 # Generates daily step-count and sleep-duration bar graphs for each participant.
-
 import json
 import math
 import os
@@ -15,7 +14,6 @@ import matplotlib.pyplot as plt
 root_dir = os.path.dirname(os.path.abspath(__file__))
 byod_dir = os.path.join(root_dir, "output", "BYOD")
 plots_dir = os.path.join(root_dir, "output", "BYOD-plots")
-
 
 params = ["stepcount", "sleep"]
 

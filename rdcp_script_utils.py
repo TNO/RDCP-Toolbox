@@ -1,11 +1,27 @@
 import json
 import os
 import re
+import sys
+
+import requests
 
 _ROOT = os.path.dirname(os.path.abspath(__file__))
 
 def _root_path(filename):
     return os.path.join(_ROOT, filename)
+
+def call_or_exit_on_api_error(function, *args, **kwargs):
+    try:
+        return function(*args, **kwargs)
+    except requests.HTTPError as error:
+        print(f"ERROR: {error}", file=sys.stderr)
+        if error.response is not None and error.response.text.strip():
+            print(f"Server response: {error.response.text.strip()}", file=sys.stderr)
+        sys.exit(1)
+    except ValueError as error:
+        message = str(error)
+        print(message if message.startswith("ERROR:") else f"ERROR: {message}", file=sys.stderr)
+        sys.exit(1)
 
 def get_base_url():
 

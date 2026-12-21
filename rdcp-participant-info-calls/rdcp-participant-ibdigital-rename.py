@@ -1,13 +1,13 @@
 # RDCP Toolbox - Participant info calls
 # This script retrieves participant information using the participant ID.
-
 import rdcp_utils
 import rdcp_script_utils
+
 import json
 import re
 
 study_id = '6a32724a93932d0014276eca'
-participants = rdcp_utils.get_all_participants( rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(), study_id )
+participants = rdcp_script_utils.call_or_exit_on_api_error(rdcp_utils.get_all_participants, rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(), study_id )
 
 regex = r'^\d\.\d{3}$'
 

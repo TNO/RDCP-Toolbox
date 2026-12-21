@@ -1,8 +1,8 @@
 # RDCP Toolbox - Study info calls
 # This script retrieves study information using the study ID.
-
 import rdcp_utils
 import rdcp_script_utils
+
 import json
 
 study_id = '67f3e3abfdf52f00133c3240'
@@ -16,7 +16,7 @@ experiment_completed_users = 0
 
 excluded_reasons = {}
 
-participants = rdcp_utils.get_all_participants( rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(), study_id, users_created_after )
+participants = rdcp_script_utils.call_or_exit_on_api_error(rdcp_utils.get_all_participants, rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(), study_id, users_created_after )
 
 for participant in participants:
 
@@ -35,7 +35,7 @@ for participant in participants:
             installed_users += 1
             active_users += 1
 
-            response = rdcp_utils.api_call( rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(), "GET", f"/patient/{participant['id']}/experiments/questionnaire", { "user_id": participant['id'] } )
+            response = rdcp_script_utils.call_or_exit_on_api_error(rdcp_utils.api_call, rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(), "GET", f"/patient/{participant['id']}/experiments/questionnaire", { "user_id": participant['id'] } )
 
             if response['totalCount'] > 0:
 

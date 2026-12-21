@@ -1,8 +1,8 @@
 # RDCP Toolbox - Participant Workflow calls
 # Script to get, update (overwrite) or delete participant workflows.
-
 import rdcp_utils
 import rdcp_script_utils
+
 import os
 import json
 import datetime
@@ -31,13 +31,12 @@ if option_input == "1":
 
     schedule_dict = {}
 
-    response = rdcp_utils.api_call( rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(),"GET", f"/user/patients", { "projectId": study_id } )
+    response = rdcp_script_utils.call_or_exit_on_api_error(rdcp_utils.api_call, rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(),"GET", f"/user/patients", { "projectId": study_id } )
 
     print( json.dumps(response, indent=2) )
 
-    if not response:
-        print("ERROR: GET patients call failed")
-        exit()
+    if not isinstance(response, dict) or not isinstance(response.get('items'), list):
+        raise ValueError("ERROR: Invalid patients response")
 
     for participant in response['items']:
 
@@ -99,11 +98,10 @@ elif option_input in ["2","3","4"]:
 
         experiment_configuration_dict = {}
 
-        response = rdcp_utils.api_call( rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(),"GET", f"/study/{study_id}" )
+        response = rdcp_script_utils.call_or_exit_on_api_error(rdcp_utils.api_call, rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(),"GET", f"/study/{study_id}" )
 
-        if not response:
-            print("ERROR: GET study call failed")
-            exit()
+        if not isinstance(response, dict) or not isinstance(response.get('features'), list):
+            raise ValueError("ERROR: Invalid study response")
 
         for item in response['features']:
 
@@ -130,7 +128,7 @@ elif option_input in ["2","3","4"]:
         participant_id_dict = {}
         participant_startdate_dict = {}
 
-        participants = rdcp_utils.get_all_participants( rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url() )
+        participants = rdcp_script_utils.call_or_exit_on_api_error(rdcp_utils.get_all_participants, rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url() )
 
         for participant in participants:
 
@@ -210,7 +208,7 @@ elif option_input in ["2","3","4"]:
                                 if start_date_string.lower() == 'firstlogin':
 
                                     if participant_id not in participant_startdate_dict:
-                                        response = rdcp_utils.api_call( rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(),"GET", f"/patient/{participant_id}" )
+                                        response = rdcp_script_utils.call_or_exit_on_api_error(rdcp_utils.api_call, rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(),"GET", f"/patient/{participant_id}" )
 
                                     anonymized_data_usage = next((item for item in response['consents'] if item["policyName"] == "AnonymizedDataUsage"), None)
 
@@ -302,11 +300,10 @@ elif option_input in ["2","3","4"]:
 
     elif option_input == "3":
 
-        response = rdcp_utils.api_call( rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(),"GET", f"/patient/{participant_id}" )
+        response = rdcp_script_utils.call_or_exit_on_api_error(rdcp_utils.api_call, rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(),"GET", f"/patient/{participant_id}" )
 
-        if not response:
-            print("ERROR: GET user call failed")
-            exit()
+        if not isinstance(response, dict) or not isinstance(response.get('schedules'), list):
+            raise ValueError("ERROR: Invalid user response")
 
         print(json.dumps(response['schedules'], indent=4))
 
@@ -314,7 +311,7 @@ elif option_input in ["2","3","4"]:
         schedule_dict[participant_id] = {"schedules":[]}
 
     for user_id, schedules in schedule_dict.items():
-        # print(json.dumps(schedules, indent=4))
-        response = rdcp_utils.api_call( rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(), "PATCH", f"/user/{user_id}", None, schedules )
-        print(f"{user_id} -> {json.dumps(response)}")
 
+        response = rdcp_script_utils.call_or_exit_on_api_error(rdcp_utils.api_call, rdcp_script_utils.get_api_token(), rdcp_script_utils.get_base_url(), "PATCH", f"/user/{user_id}", None, schedules )
+
+        print(f"Updated workflows for participant '{participant_id}'")
